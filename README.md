@@ -1,0 +1,53 @@
+# PhiGenerator
+
+**PHI369 Labs | Operation First Current**
+
+An open, local-first research platform for digital twins, instrumentation, and bounded intelligent optimization of electrical generators.
+
+> Research software only. No physical device, mains, fuel, high-voltage system, or power electronics are controlled by this repository. Simulation outputs are not safety certification.
+
+## First mission
+
+Build a reproducible, deterministic *digital twin* of a small engine-driven generator and battery-assisted load, then compare a transparent baseline governor with a strictly bounded supervisory optimizer. Instrument watts, watt-hours, fuel use, speed, bus voltage, heat, and rejected unsafe requests.
+
+## Architecture
+
+- `phigenerator/twin.py`: unit-explicit simplified electromechanical model (not a calibrated generator).
+- `phigenerator/control.py`: baseline governor and candidate supervisory policy.
+- `phigenerator/safety.py`: independent supervisory clamps and simulated shutdown rules.
+- `phigenerator/sim.py`: deterministic simulation, measurements and reports.
+- `tests/`: model invariants, reproducibility, bounds and fail-closed tests.
+- `docs/`: assumptions, hardware isolation, validation plan and development ladder.
+
+## Quick start
+
+Requires Python 3.11+; zero external runtime dependencies.
+
+```bash
+python -m unittest discover -s tests -v
+python -m phigenerator.sim --steps 120 --policy baseline
+python -m phigenerator.sim --steps 120 --policy supervisor
+```
+
+For inspection, `--json` emits a machine-readable report. Results are synthetic and must never be characterized as hardware-measured energy or efficiency.
+
+## Engineering rules
+
+1. **Energy accounting:** no creation of energy. Track mechanical input, electrical output, losses and stored energy with consistent units.
+2. **Safety separation:** AI can propose targets but cannot write actuators directly. The controller clamps candidates, refuses stale/invalid inputs, and enters a safe simulated shutdown on faults.
+3. **No physical I/O:** simulation code must not silently grow device, serial, GPIO, network, inverter, or relay access.
+4. **Provenance:** separate *proposed*, *simulated*, *bench measured*, and *independently verified* evidence.
+5. **Human authority:** physical test plans, energized experiments, and any change to a safety envelope require explicit review.
+
+## Roadmap
+
+- R0: deterministic digital twin, tests, CLI and evidence reports.
+- R1: load profiles, battery state of charge, unit checks, property-based invariants and comparisons.
+- R2: calibrated mechanical/electrical/thermal models with measured parameters and uncertainty intervals.
+- R3: offline optimizer with independent deterministic safety layer and hardware-in-the-loop mock.
+- R4: instrumented **low-voltage**, isolated bench research with qualified protections and human supervision.
+- R5: geometry exploration (coil, flux, axial-flux and magnetic circuit) with finite-element cross-checks.
+
+## License
+
+MIT (see `LICENSE`). Contributions welcome with test evidence and explicit limitations.

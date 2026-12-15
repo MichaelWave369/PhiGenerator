@@ -1,4 +1,4 @@
-name: R0 simulator tests
+name: Simulator tests
 on:
   push:
   pull_request:
@@ -18,3 +18,5 @@ jobs:
         run: |
           python -m phigenerator.sim --steps 120 --policy baseline --json
           python -m phigenerator.sim --steps 120 --policy supervisor --json
+          python -m phigenerator.scenarios --profile surge --steps 120
+          python -m phigenerator.scenarios --profile overload --steps 120

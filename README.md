@@ -58,6 +58,15 @@ python -m phigenerator.overhead --summary
 
 The [cost-only sensitivity study](docs/R3-OVERHEAD.md) shows when the modeled input ranking reverses at matched service and storage. There is no hardware calibration or learned optimizer.
 
+## R4: current-load speed reserve
+
+```bash
+python -m phigenerator.reserve --summary
+```
+
+The [reserve study](docs/R4-RESERVE.md) compares a third deterministic rule with
+both inherited policies on new synthetic traces. It does not authorize bench work.
+
 ## Engineering rules
 
 1. **Energy accounting:** no creation of energy. Track mechanical input, electrical output, losses and stored energy with consistent units.
@@ -72,7 +81,7 @@ The [cost-only sensitivity study](docs/R3-OVERHEAD.md) shows when the modeled in
 - R1: load profiles, battery state of charge, unit checks, property-based invariants and comparisons.
 - R2: matched synthetic sensitivity grid. Measured calibration and statistical uncertainty remain open.
 - R3: synthetic speed-cost crossover. Offline optimization and a hardware-in-the-loop mock remain future work.
-- R4: instrumented **low-voltage**, isolated bench research with qualified protections and human supervision.
+- R4: simulation-only comparison of a fixed speed reserve under changing load. Any isolated bench research remains separately gated.
 - R5: geometry exploration (coil, flux, axial-flux and magnetic circuit) with finite-element cross-checks.
 
 ## License

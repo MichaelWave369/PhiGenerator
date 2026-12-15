@@ -1,6 +1,7 @@
 """Deterministic, matched synthetic load and storage comparisons. No device I/O."""
 import argparse
 import json
+from collections.abc import Callable
 from math import isclose, isfinite
 from types import MappingProxyType
 
@@ -24,12 +25,21 @@ def run_scenario(profile: str, steps: int, policy: str, *, battery_enabled: bool
                  overhead_w: float = 0.0) -> dict:
     if profile not in PROFILES or policy not in POLICIES:
         raise ValueError("unknown load profile or policy")
+    return _run_profile(profile, PROFILES[profile], steps, policy, POLICIES[policy],
+                        battery_enabled=battery_enabled, initial_rpm=initial_rpm,
+                        response_s=response_s, overhead_w=overhead_w)
+
+
+def _run_profile(profile: str, phases: tuple[tuple[int, int], ...], steps: int, policy: str,
+                 target_rpm: Callable[[float], float], *, battery_enabled: bool,
+                 initial_rpm: float, response_s: float, overhead_w: float) -> dict:
+    """Shared simulation path for built-in experiment fixtures."""
     if isinstance(steps, bool) or not isinstance(steps, int) or not 1 <= steps <= 100000:
         raise ValueError("steps must be an integer between 1 and 100000")
     if type(battery_enabled) is not bool:
         raise ValueError("battery_enabled must be a boolean")
 
-    cycle = tuple(w for seconds, w in PROFILES[profile] for _ in range(seconds))
+    cycle = tuple(w for seconds, w in phases for _ in range(seconds))
     cycles, remainder = divmod(steps, len(cycle))
     demand_j = cycles * sum(cycle) + sum(cycle[:remainder])
     if isinstance(initial_rpm, bool) or not isfinite(initial_rpm) or not 0 <= initial_rpm <= 3600:
@@ -50,7 +60,7 @@ def run_scenario(profile: str, steps: int, policy: str, *, battery_enabled: bool
                                                        / store.charge_efficiency))
                             if store and demand_w <= 800 else 0.0)
         request_w = demand_w + charge_request_w
-        decision = supervise(POLICIES[policy](request_w), temperature_c=twin.temperature_c,
+        decision = supervise(target_rpm(request_w), temperature_c=twin.temperature_c,
                              power_w=request_w, age_s=0.0)
         decisions[decision.reason] = decisions.get(decision.reason, 0) + 1
         if decision.shutdown:

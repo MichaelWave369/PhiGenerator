@@ -20,3 +20,5 @@ jobs:
           python -m phigenerator.sim --steps 120 --policy supervisor --json
           python -m phigenerator.scenarios --profile surge --steps 120
           python -m phigenerator.scenarios --profile overload --steps 120
+          python -m phigenerator.sensitivity --summary
+          python -m phigenerator.overhead --summary

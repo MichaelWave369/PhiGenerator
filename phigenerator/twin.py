@@ -14,6 +14,12 @@ class Twin:
     energy_output_j: float = 0.0
     energy_loss_j: float = 0.0
     runtime_s: float = 0.0
+    speed_response_s: float = 3.0
+
+    def __post_init__(self):
+        if (isinstance(self.speed_response_s, bool) or not isfinite(self.speed_response_s)
+                or not 1 <= self.speed_response_s <= 30):
+            raise ValueError("synthetic speed response must be 1 to 30 seconds")
 
     def step(self, target_rpm: float, demand_w: float, dt_s: float = 1.0) -> dict:
         if not all(isfinite(x) for x in (target_rpm, demand_w, dt_s)):
@@ -21,7 +27,7 @@ class Twin:
         if dt_s <= 0 or dt_s > 1 or demand_w < 0 or target_rpm < 0:
             raise ValueError("invalid timestep, demand or speed")
         # First-order speed response; shutdown coasts toward zero.
-        self.rpm += (target_rpm - self.rpm) * min(1.0, dt_s / 3.0)
+        self.rpm += (target_rpm - self.rpm) * min(1.0, dt_s / self.speed_response_s)
         normalized = min(1.0, max(0.0, self.rpm / 3000.0))
         capacity_w = 2400.0 * normalized
         output_w = min(demand_w, capacity_w)

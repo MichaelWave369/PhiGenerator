@@ -22,3 +22,4 @@ jobs:
           python -m phigenerator.scenarios --profile overload --steps 120
           python -m phigenerator.sensitivity --summary
           python -m phigenerator.overhead --summary
+          python -m phigenerator.reserve --summary

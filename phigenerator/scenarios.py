@@ -1,7 +1,7 @@
 """Deterministic, matched synthetic load and storage comparisons. No device I/O."""
 import argparse
 import json
-from math import isclose
+from math import isclose, isfinite
 from types import MappingProxyType
 
 from .battery import Battery, Flow
@@ -19,7 +19,9 @@ PROFILES = MappingProxyType({
 POLICIES = MappingProxyType({"baseline": baseline_rpm, "supervisor": supervisor_rpm})
 
 
-def run_scenario(profile: str, steps: int, policy: str, *, battery_enabled: bool) -> dict:
+def run_scenario(profile: str, steps: int, policy: str, *, battery_enabled: bool,
+                 initial_rpm: float = 1800.0, response_s: float = 3.0,
+                 overhead_w: float = 0.0) -> dict:
     if profile not in PROFILES or policy not in POLICIES:
         raise ValueError("unknown load profile or policy")
     if isinstance(steps, bool) or not isinstance(steps, int) or not 1 <= steps <= 100000:
@@ -30,10 +32,15 @@ def run_scenario(profile: str, steps: int, policy: str, *, battery_enabled: bool
     cycle = tuple(w for seconds, w in PROFILES[profile] for _ in range(seconds))
     cycles, remainder = divmod(steps, len(cycle))
     demand_j = cycles * sum(cycle) + sum(cycle[:remainder])
-    twin = Twin()
+    if isinstance(initial_rpm, bool) or not isfinite(initial_rpm) or not 0 <= initial_rpm <= 3600:
+        raise ValueError("invalid synthetic initial speed")
+    if isinstance(overhead_w, bool) or not isfinite(overhead_w) or not 0 <= overhead_w <= 1000:
+        raise ValueError("invalid synthetic speed overhead")
+    twin = Twin(rpm=initial_rpm, speed_response_s=response_s)
     store = Battery() if battery_enabled else None
     initial_j = store.stored_j if store else 0.0
     served_j = charge_j = discharge_j = store_loss_j = curtailed_j = 0.0
+    overhead_j = 0.0
     decisions = {}
     shutdown = None
     for t in range(steps):
@@ -52,6 +59,9 @@ def run_scenario(profile: str, steps: int, policy: str, *, battery_enabled: bool
             break
         previous_j = twin.energy_output_j
         twin.step(decision.rpm_target, request_w)
+        # Separate synthetic cost: one second of post-step speed overhead.
+        # It is not coupled back to capacity, the thermal proxy, or admission.
+        overhead_j += overhead_w * (twin.rpm / 3000.0) ** 3
         # The timestep is one second. Use the unrounded cumulative electrical output delta.
         generated_w = twin.energy_output_j - previous_j
         surplus_w = max(0.0, generated_w - demand_w)
@@ -64,8 +74,10 @@ def run_scenario(profile: str, steps: int, policy: str, *, battery_enabled: bool
         curtailed_j += max(0.0, surplus_w - flow.charge_w)
 
     final_j = store.stored_j if store else 0.0
-    accounted_j = served_j + twin.energy_loss_j + store_loss_j + curtailed_j + final_j - initial_j
-    if not isclose(twin.energy_input_j, accounted_j, rel_tol=1e-10, abs_tol=1e-7):
+    mechanical_j = twin.energy_input_j + overhead_j
+    generator_loss_j = twin.energy_loss_j + overhead_j
+    accounted_j = served_j + generator_loss_j + store_loss_j + curtailed_j + final_j - initial_j
+    if not isclose(mechanical_j, accounted_j, rel_tol=1e-10, abs_tol=1e-7):
         raise ArithmeticError("synthetic system energy balance failed")
     return {
         "kind": "SIMULATION_ONLY", "schema": "phigenerator.scenario.v1",
@@ -74,11 +86,12 @@ def run_scenario(profile: str, steps: int, policy: str, *, battery_enabled: bool
         "decisions": decisions,
         "energy_j": {key: round(value, 6) for key, value in {
             "demand": demand_j, "served": served_j, "unserved": max(0.0, demand_j - served_j),
-            "mechanical_input": twin.energy_input_j, "generator_output": twin.energy_output_j,
-            "generator_loss": twin.energy_loss_j, "battery_loss": store_loss_j,
+            "mechanical_input": mechanical_j, "generator_output": twin.energy_output_j,
+            "generator_loss": generator_loss_j, "battery_loss": store_loss_j,
+            **({"speed_overhead": overhead_j} if overhead_w else {}),
             "battery_charge": charge_j, "battery_discharge": discharge_j,
             "battery_initial": initial_j, "battery_final": final_j,
-            "curtailed": curtailed_j, "balance_error": twin.energy_input_j - accounted_j,
+            "curtailed": curtailed_j, "balance_error": mechanical_j - accounted_j,
         }.items()},
         "battery_enabled": battery_enabled,
         "battery_capacity_j": store.capacity_j if store else None,

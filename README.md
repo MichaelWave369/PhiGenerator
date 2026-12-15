@@ -40,6 +40,16 @@ python -m phigenerator.scenarios --profile overload --steps 120
 
 Each run compares the same load for both deterministic governors, with the synthetic battery both off and on. The report tracks all demand, unserved load, charge, discharge, conversion losses and final state of charge. See [the accounting and example results](docs/R1-SCENARIOS.md). The original R0 CLI remains unchanged.
 
+## R2: synthetic sensitivity sweep
+
+```bash
+python -m phigenerator.sensitivity --summary
+python -m phigenerator.sensitivity > sensitivity.json
+```
+
+See [the finite sensitivity grid and decision rules](docs/R2-SENSITIVITY.md).
+No parameters in this sweep are hardware measurements.
+
 ## Engineering rules
 
 1. **Energy accounting:** no creation of energy. Track mechanical input, electrical output, losses and stored energy with consistent units.
@@ -52,7 +62,7 @@ Each run compares the same load for both deterministic governors, with the synth
 
 - R0: deterministic digital twin, tests, CLI and evidence reports.
 - R1: load profiles, battery state of charge, unit checks, property-based invariants and comparisons.
-- R2: calibrated mechanical/electrical/thermal models with measured parameters and uncertainty intervals.
+- R2: matched synthetic sensitivity grid. Measured calibration and statistical uncertainty remain open.
 - R3: offline optimizer with independent deterministic safety layer and hardware-in-the-loop mock.
 - R4: instrumented **low-voltage**, isolated bench research with qualified protections and human supervision.
 - R5: geometry exploration (coil, flux, axial-flux and magnetic circuit) with finite-element cross-checks.

@@ -1,7 +1,7 @@
 """Deterministic, matched synthetic load and storage comparisons. No device I/O."""
 import argparse
 import json
-from math import isclose
+from math import isclose, isfinite
 from types import MappingProxyType
 
 from .battery import Battery, Flow
@@ -19,7 +19,8 @@ PROFILES = MappingProxyType({
 POLICIES = MappingProxyType({"baseline": baseline_rpm, "supervisor": supervisor_rpm})
 
 
-def run_scenario(profile: str, steps: int, policy: str, *, battery_enabled: bool) -> dict:
+def run_scenario(profile: str, steps: int, policy: str, *, battery_enabled: bool,
+                 initial_rpm: float = 1800.0, response_s: float = 3.0) -> dict:
     if profile not in PROFILES or policy not in POLICIES:
         raise ValueError("unknown load profile or policy")
     if isinstance(steps, bool) or not isinstance(steps, int) or not 1 <= steps <= 100000:
@@ -30,7 +31,9 @@ def run_scenario(profile: str, steps: int, policy: str, *, battery_enabled: bool
     cycle = tuple(w for seconds, w in PROFILES[profile] for _ in range(seconds))
     cycles, remainder = divmod(steps, len(cycle))
     demand_j = cycles * sum(cycle) + sum(cycle[:remainder])
-    twin = Twin()
+    if isinstance(initial_rpm, bool) or not isfinite(initial_rpm) or not 0 <= initial_rpm <= 3600:
+        raise ValueError("invalid synthetic initial speed")
+    twin = Twin(rpm=initial_rpm, speed_response_s=response_s)
     store = Battery() if battery_enabled else None
     initial_j = store.stored_j if store else 0.0
     served_j = charge_j = discharge_j = store_loss_j = curtailed_j = 0.0

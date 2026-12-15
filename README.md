@@ -8,7 +8,7 @@ An open, local-first research platform for digital twins, instrumentation, and b
 
 ## First mission
 
-Build a reproducible, deterministic *digital twin* of a small engine-driven generator and battery-assisted load, then compare a transparent baseline governor with a strictly bounded supervisory optimizer. Instrument watts, watt-hours, fuel use, speed, bus voltage, heat, and rejected unsafe requests.
+Build a reproducible, deterministic *digital twin* of a small engine-driven generator and battery-assisted load, then compare a transparent baseline governor with a strictly bounded supervisory optimizer. The current simulator measures modeled energy, speed, heat and rejected requests. Fuel use and bus voltage remain future instrumentation.
 
 ## Architecture
 
@@ -30,6 +30,15 @@ python -m phigenerator.sim --steps 120 --policy supervisor
 ```
 
 For inspection, `--json` emits a machine-readable report. Results are synthetic and must never be characterized as hardware-measured energy or efficiency.
+
+## R1: matched load and battery experiments
+
+```bash
+python -m phigenerator.scenarios --profile surge --steps 120
+python -m phigenerator.scenarios --profile overload --steps 120
+```
+
+Each run compares the same load for both deterministic governors, with the synthetic battery both off and on. The report tracks all demand, unserved load, charge, discharge, conversion losses and final state of charge. See [the accounting and example results](docs/R1-SCENARIOS.md). The original R0 CLI remains unchanged.
 
 ## Engineering rules
 
